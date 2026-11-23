@@ -833,9 +833,14 @@ function translateToPg(sql: string): PgSql {
 					else if (c === "," && d2 === 0) { split = x; break; }
 				}
 			}
-			const expr = (split >= 0 ? inner.slice(0, split) : inner).trim();
+			let expr = (split >= 0 ? inner.slice(0, split) : inner).trim();
 			const sep = split >= 0 ? inner.slice(split + 1).trim() : "','";
-			out += `string_agg(${expr}::text, ${sep})`;
+			// SQLite GROUP_CONCAT(DISTINCT x) 输出按 x 升序；PG string_agg 无 ORDER BY 时
+			// 顺序不确定（实测 onlineUsers 的 ips 在两后端顺序相反）。剥离 DISTINCT 后
+			// 显式 ORDER BY 同一表达式，保证两后端逐字一致。
+			const distinct = /^DISTINCT\s+/i.test(expr);
+			if (distinct) expr = expr.replace(/^DISTINCT\s+/i, "").trim();
+			out += `string_agg(${expr}::text, ${sep}${distinct ? ` ORDER BY ${expr}::text` : ""})`;
 			i += k + 1;
 			continue;
 		}

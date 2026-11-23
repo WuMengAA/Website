@@ -97,9 +97,12 @@ function translateToPg(sql) {
 					}
 				}
 			}
-			const expr = (split >= 0 ? inner.slice(0, split) : inner).trim();
+			let expr    = (split >= 0 ? inner.slice(0, split) : inner).trim();
 			const sep = split >= 0 ? inner.slice(split + 1).trim() : "','";
-			out += `string_agg(${expr}::text, ${sep})`;
+			// 与 db.ts 同修：GROUP_CONCAT(DISTINCT x) → string_agg(... ORDER BY x)，保证顺序一致。
+		const dv = /^DISTINCT\s+/i.test(expr);
+		if (dv) expr = expr.replace(/^DISTINCT\s+/i, "").trim();
+		out += `string_agg(${dv ? "DISTINCT " : ""}${expr}::text, ${sep}${dv ? ` ORDER BY ${expr}::text` : ""})`;
 			i += k + 1;
 			continue;
 		}
@@ -244,7 +247,8 @@ const queries = [
 		params: [new Date(Date.now() - 365 * 24 * 3600 * 1000).toISOString()],
 		// app 端 onlineUsers 实际用 String(r.ips||"").split(",").filter(Boolean) 消费 ips，
 		// 空串会被过滤；故按 app 用法归一化后再比（消除 GROUP_CONCAT/string_agg 空串排序差异）。
-		norm: (r) => ({ ...r, ips: String(r.ips || "").split(",").filter(Boolean).join(",") })
+		// IP 集合无序：app 侧仅 split/filter 消费，顺序无语义。两边按排序后比较。
+		norm: (r) => ({ ...r, ips: String(r.ips || "").split(",").filter(Boolean).sort().join(",") })
 	},
 	{
 		name: "topActiveUsers(GROUP BY 修复)",
