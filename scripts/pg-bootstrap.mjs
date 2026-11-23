@@ -22,7 +22,8 @@ function loadDbUrl() {
 	throw new Error("未找到 DATABASE_URL：请设置 PG_URL / DATABASE_URL，或在 .env 配置");
 }
 const PG_URL = loadDbUrl();
-const NS = "parity";
+// 目标 schema：默认 parity（隔离验证）；PG_SCHEMA=public 用于维护窗口正式切换。
+const NS = (process.env.PG_SCHEMA || "parity").trim();
 
 function transformSchemaToPg(schema) {
 	return schema
