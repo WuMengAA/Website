@@ -81,8 +81,8 @@ const BUILTIN: OAuthClientRecord[] = [
 		// 改公开客户端：无密钥，靠授权码 + 本机回拨 + 用户同意页保证安全（同 xjk_device_public）。
 		secret: PUBLIC_CLIENT_SECRET,
 		loopback: true,
-		scopes: ["cims", "profile"],
-		defaultScope: "cims",
+		scopes: ["class", "profile"],
+		defaultScope: "class",
 		enabled: true
 	},
 	{
@@ -91,8 +91,8 @@ const BUILTIN: OAuthClientRecord[] = [
 		description: "被控端用星璃账号绑定时的公开客户端：不设密钥，靠授权码+本机回拨保证安全",
 		secret: PUBLIC_CLIENT_SECRET,
 		loopback: true,
-		scopes: ["cims", "profile"],
-		defaultScope: "cims",
+		scopes: ["class", "profile"],
+		defaultScope: "class",
 		enabled: true
 	}
 ];
@@ -356,7 +356,7 @@ export function generateSecret(): string {
  * 专属 client_id（xjk_dev_<指纹>）+ 随机密钥，存在 oauth_clients 表，幂等复用。
  * 包内不再内置任何密钥；旧内置 xingjikong_native 保留仅作兼容旧已装版本。
  *
- * @param fingerprint 设备指纹（稳定身份键，如 cims_agent_uid）。
+ * @param fingerprint 设备指纹（稳定身份键，如 device_uid）。
  * @returns { clientId, clientSecret }；同一指纹重复注册返回同一对（幂等）。
  */
 export async function registerDeviceClient(fingerprint: string): Promise<{
@@ -387,8 +387,8 @@ export async function registerDeviceClient(fingerprint: string): Promise<{
 		"由设备首启动态注册的专属客户端（安全改造：包内零密钥）",
 		secret,
 		JSON.stringify([]),
-		JSON.stringify(["cims", "profile"]),
-		"cims",
+		JSON.stringify(["class", "profile"]),
+		"class",
 		ts,
 		ts
 	);

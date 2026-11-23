@@ -234,7 +234,7 @@ export async function GET(event: RequestEvent) {
 				clientId: reg.clientId,
 				clientSecret: reg.clientSecret,
 				loopback: true,
-				scopes: ["cims", "profile"],
+				scopes: ["class", "profile"],
 			});
 		} catch (e) {
 			return json({ error: String((e as Error)?.message ?? e) }, { status: 400 });
