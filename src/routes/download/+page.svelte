@@ -157,7 +157,9 @@
 
 <div class="dl2k">
 	<Container>
-		<div class="window">
+		<div class="desk">
+			<div class="desknote">Windows 2000 · 资源管理器皮肤 · 数据源 /api/download</div>
+			<div class="window">
 			<!-- 标题栏 -->
 			<div class="titlebar">
 				<span>下载中心 — Stelarith 资源管理器</span>
@@ -281,19 +283,44 @@
 				<span class="seg right">Stelarith 资源管理器 · /api/download</span>
 			</div>
 		</div>
+		</div>
 	</Container>
 </div>
 
 <style>
 	.dl2k {
-		padding: 8px 0 32px;
+		padding: 8px 0 28px;
+	}
+
+	/* 桌面：给浅灰窗体一个语境，避免它像白板直接贴在深色页面上 */
+	.desk {
+		margin: 12px 0 0;
+		padding: 20px 22px 26px;
+		border-radius: 10px;
+		background: radial-gradient(120% 120% at 50% 0%, #223243 0%, #141d26 55%, #0b1015 100%);
+		border: 1px solid rgba(255, 255, 255, 0.07);
+		box-shadow:
+			inset 0 1px 0 rgba(255, 255, 255, 0.05),
+			0 1px 0 rgba(0, 0, 0, 0.4);
+	}
+	.desknote {
+		max-width: 1060px;
+		margin: 0 auto 12px;
+		font: 400 10px/1 Consolas, monospace;
+		letter-spacing: 0.16em;
+		text-transform: uppercase;
+		color: #6f8496;
 	}
 
 	.window {
+		max-width: 1060px;
+		margin: 0 auto;
 		background: #d4d0c8;
 		border: 2px solid;
 		border-color: #f4f2ee #3c3b37 #3c3b37 #f4f2ee;
-		box-shadow: 0 10px 34px rgba(0, 0, 0, 0.45);
+		box-shadow:
+			0 26px 64px rgba(0, 0, 0, 0.72),
+			0 0 0 1px rgba(0, 0, 0, 0.45);
 		font-family: Consolas, "Cascadia Mono", "SimSun", monospace;
 		color: #000;
 	}
