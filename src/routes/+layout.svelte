@@ -6,6 +6,10 @@
 	// Inter/Lora 已下线（全站 Saira + Noto Sans SC 走 jsDelivr CDN，见 <svelte:head> 的 <link>）
 	import "highlight.js/styles/github.css";
 	import "./layout.css";
+	/* 默认皮肤（克劳德）：为所有 .ex-* 组件提供珊瑚橙 / 圆角 / 衬线标题样式。
+	   终末地皮肤（html.theme-endfield，由 theme-toggle 或 ?skin=endfield 开启）
+	   的门控规则在页面里 import 的 endfield-kit.css，以更高特异性覆盖此处。 */
+	import "./classic-kit.css";
 	import * as Sidebar from "$lib/components/ui/sidebar/index.js";
 	import { Separator } from "$lib/components/ui/separator/index.js";
 	import { Toaster } from "$lib/components/ui/sonner/index.js";
@@ -53,14 +57,16 @@
 	// 前台顶栏的「后台」入口落点。判定复用 $lib/view-switch-nav 的**唯一**实现
 	// （侧栏滑块、侧栏菜单项调用的是同一份，别再在这里写第二套条件）。
 	// 未登录 / 无任何后台权限 → null → 顶栏该入口完全不渲染（访客看不到任何后台入口）。
-	const adminHref = $derived(adminEntryHref(data.user));
+	const adminHref = $derived(adminEntryHref(data.user, (data as any)?.consoleWebEnabled === true));
 
 	// 沉浸式全屏区：档案库引擎要在无任何站点外壳（无侧边栏/顶栏/盒框）下
 	// 铺满整个视口，像原版 RhineLabUI 那样全屏沉浸。此路由脱离 Sidebar 外壳直接渲染。
 	// /editor 是可视化界面编辑器，同样需要整屏裸渲染（三栏工具界面），纳入此分支。
 	// /campus/classes 是三维班级档案库，同样要脱离站点外壳铺满视口。
+	// /download 是 Win2000 桌面模拟：桌面 + 任务栏要满屏才成立，顶栏/侧栏/公告一律不进。
 	const isImmersive = $derived(
-		page.url.pathname === "/docs/archives" ||
+		page.url.pathname === "/download" ||
+			page.url.pathname === "/docs/archives" ||
 			page.url.pathname.startsWith("/editor") ||
 		page.url.pathname === "/campus/classes" ||
 		page.url.pathname.startsWith("/campus/2028/class8")

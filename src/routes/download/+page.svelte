@@ -7,7 +7,6 @@
 	 * 皮肤刻意做成 Windows 2000 经典窗体：3D 凸起边框、灰面、深蓝选中条、
 	 * 等宽字表格、菜单栏与状态栏。全部样式 scoped 在本组件，不污染站点其它页。
 	 */
-	import Container from "$lib/components/container.svelte";
 	import Seo from "$lib/components/Seo.svelte";
 	import { Search } from "@lucide/svelte";
 	import { onMount } from "svelte";
@@ -199,7 +198,7 @@
 />
 
 <div class="dl2k">
-	<Container>
+	<div class="shell">
 				<div class="desktop">
 			<div class="deskmark">Stelarith · Windows 2000 Desktop</div>
 
@@ -245,7 +244,7 @@
 				<button type="button" class="tbtn" onclick={() => (query = "", (activeType = ""))}>刷新</button>
 				<button type="button" class="tbtn" onclick={doBatch} disabled={selected.length === 0}>批量下载</button>
 				<button type="button" class="tbtn" onclick={doExport}>导出清单</button>
-				<button type="button" class="tbtn" onclick={selectAllVisible}>全选</button>
+				<button type="button" class="tbtn tbtn-sm-hide" onclick={selectAllVisible}>全选</button>
 			</div>
 
 			<!-- 主体：分类树 + 表格 -->
@@ -353,6 +352,9 @@
 								</button>
 							</li>
 						{/each}
+						<li>
+							<a href="/"><span>返回站点</span><em>离开桌面</em></a>
+						</li>
 						<li class="sep">
 							<button type="button" onclick={doShutdown}><span>关机…</span><em>安全关闭</em></button>
 						</li>
@@ -382,18 +384,21 @@
 				</button>
 			{/if}
 		</div>
-	</Container>
+	</div>
 </div>
 
 <style>
 	.dl2k {
-		padding: 8px 0 28px;
+		padding: 8px 10px 10px;
+	}
+	.shell {
+		width: 100%;
 	}
 
 	/* ——— Win2000 桌面 ——— */
 	.desktop {
 		position: relative;
-		min-height: 736px;
+		min-height: max(640px, calc(100dvh - 22px));
 		padding: 10px 8px 44px;
 		border-radius: 6px;
 		background: radial-gradient(110% 90% at 28% 0%, #4f87ae 0%, #2f6289 45%, #1b415f 100%);
@@ -608,7 +613,7 @@
 	.startmenu ul {
 		list-style: none;
 	}
-	.startmenu li button {
+	.startmenu li button, .startmenu li a {
 		display: flex;
 		width: 100%;
 		align-items: baseline;
@@ -619,20 +624,20 @@
 		text-align: left;
 		cursor: pointer;
 	}
-	.startmenu li button:hover {
+	.startmenu li button:hover, .startmenu li a:hover {
 		background: #0a246a;
 		color: #fff;
 	}
-	.startmenu li button span {
+	.startmenu li button span, .startmenu li a span {
 		font: 400 12px/1.3 "SimSun", "Microsoft YaHei", sans-serif;
 	}
-	.startmenu li button em {
+	.startmenu li button em, .startmenu li a em {
 		margin-left: auto;
 		font: 400 10px/1.3 "SimSun", sans-serif;
 		font-style: normal;
 		color: #666;
 	}
-	.startmenu li button:hover em {
+	.startmenu li button:hover em, .startmenu li a:hover em {
 		color: #cfd9ff;
 	}
 	.startmenu li.sep {
@@ -871,23 +876,25 @@
 		border-collapse: collapse;
 		table-layout: fixed;
 	}
-	col.c1 {
-		width: 42%;
-	}
-	col.c2 {
-		width: 11%;
-	}
-	col.c3 {
-		width: 11%;
-	}
-	col.c4 {
-		width: 16%;
-	}
-	col.c5 {
-		width: 11%;
-	}
-	col.c6 {
-		width: 9%;
+	@media (min-width: 901px) {
+		col.c1 {
+			width: 42%;
+		}
+		col.c2 {
+			width: 11%;
+		}
+		col.c3 {
+			width: 11%;
+		}
+		col.c4 {
+			width: 16%;
+		}
+		col.c5 {
+			width: 11%;
+		}
+		col.c6 {
+			width: 9%;
+		}
 	}
 	thead {
 		position: sticky;
@@ -988,6 +995,7 @@
 		border-right-color: #fff;
 		border-bottom-color: #fff;
 		line-height: 18px;
+		white-space: nowrap;
 	}
 	.seg.right {
 		margin-left: auto;
@@ -995,37 +1003,47 @@
 		color: #555;
 	}
 
-	/* 窄屏：收起日期列与分类树 */
 	@media (max-width: 1180px) {
 		.deskicons {
 			display: none;
 		}
 		.window {
-			margin: 8px 0 0;
+			margin: 10px 0 0;
 		}
 	}
 
+	/* 窄屏：只留「名称 + 操作」两列，状态栏只留前两段 */
 	@media (max-width: 900px) {
-		col.c4 {
-			width: 0;
-		}
-		thead th:nth-child(4),
-		tbody td:nth-child(4) {
-			display: none;
-		}
 		.tree {
 			display: none;
 		}
 		.body {
-			height: 520px;
+			height: max(430px, calc(100dvh - 250px));
 		}
-	}
-	@media (max-width: 640px) {
-		col.c3 {
-			width: 0;
+		.deskmark {
+			display: none;
 		}
+		thead th:nth-child(1) {
+			width: 68%;
+		}
+		thead th:nth-child(6) {
+			width: 32%;
+		}
+		thead th:nth-child(2),
+		tbody td:nth-child(2),
 		thead th:nth-child(3),
-		tbody td:nth-child(3) {
+		tbody td:nth-child(3),
+		thead th:nth-child(4),
+		tbody td:nth-child(4),
+		thead th:nth-child(5),
+		tbody td:nth-child(5) {
+			display: none;
+		}
+		.statusbar .seg:nth-child(4),
+		.statusbar .seg.right {
+			display: none;
+		}
+		.tbtn-sm-hide {
 			display: none;
 		}
 	}
