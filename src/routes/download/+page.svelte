@@ -10,6 +10,7 @@
 	import Container from "$lib/components/container.svelte";
 	import Seo from "$lib/components/Seo.svelte";
 	import { Search } from "@lucide/svelte";
+	import { onMount } from "svelte";
 
 	type Item = {
 		id: string;
@@ -147,6 +148,48 @@
 		doc: "文档",
 		app: "应用"
 	};
+
+	/* —— 桌面外壳状态（Win2000 桌面模拟，纯前端装饰层）—— */
+	let winOpen = $state(true);
+	let menuOpen = $state(false);
+	let shutdown = $state(false);
+	let clock = $state("--:--");
+
+	onMount(() => {
+		const tick = () => {
+			const d = new Date();
+			clock = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+		};
+		tick();
+		const id = setInterval(tick, 30000);
+		return () => clearInterval(id);
+	});
+
+	const MENU = [
+		{ label: "程序", hint: "打开下载中心" },
+		{ label: "文档", hint: "文档类资源目前为空" },
+		{ label: "设置", hint: "皮肤固定在 Win2000" },
+		{ label: "查找", hint: "在窗口左上角搜索框输入关键词" },
+		{ label: "帮助", hint: "数据来自 /api/download" },
+		{ label: "运行…", hint: "这里没有可运行的程序" }
+	];
+
+	function openWindow() {
+		winOpen = true;
+		menuOpen = false;
+	}
+	function runMenu(m: { label: string; hint: string }) {
+		menuOpen = false;
+		if (m.label === "程序") {
+			winOpen = true;
+			return;
+		}
+		flash(m.hint);
+	}
+	function doShutdown() {
+		menuOpen = false;
+		shutdown = true;
+	}
 </script>
 
 <Seo
@@ -157,16 +200,30 @@
 
 <div class="dl2k">
 	<Container>
-		<div class="desk">
-			<div class="desknote">Windows 2000 · 资源管理器皮肤 · 数据源 /api/download</div>
+				<div class="desktop">
+			<div class="deskmark">Stelarith · Windows 2000 Desktop</div>
+
+			<div class="deskicons">
+				<button type="button" class="dicon" onclick={() => flash("我的电脑：资源都在中间的下载中心里")}>
+					<span class="ico pc"></span><span>我的电脑</span>
+				</button>
+				<button type="button" class="dicon" onclick={openWindow}>
+					<span class="ico fold"></span><span>下载资源</span>
+				</button>
+				<button type="button" class="dicon" onclick={() => flash("回收站是空的")}>
+					<span class="ico bin"></span><span>回收站</span>
+				</button>
+			</div>
+
+			{#if winOpen}
 			<div class="window">
 			<!-- 标题栏 -->
 			<div class="titlebar">
 				<span>下载中心 — Stelarith 资源管理器</span>
 				<div class="wbtns">
-					<button type="button" aria-label="最小化">_</button>
-					<button type="button" aria-label="最大化">□</button>
-					<button type="button" aria-label="关闭">×</button>
+					<button type="button" aria-label="最小化" onclick={() => (winOpen = false)}>_</button>
+					<button type="button" aria-label="最大化" onclick={() => flash("已经是最宽了")}>□</button>
+					<button type="button" aria-label="关闭" onclick={() => (winOpen = false)}>×</button>
 				</div>
 			</div>
 
@@ -283,6 +340,47 @@
 				<span class="seg right">Stelarith 资源管理器 · /api/download</span>
 			</div>
 		</div>
+			{/if}
+
+			{#if menuOpen}
+				<div class="startmenu">
+					<div class="smtop"><span class="flag"><i></i><i></i><i></i><i></i></span>Windows 2000</div>
+					<ul>
+						{#each MENU as m}
+							<li>
+								<button type="button" onclick={() => runMenu(m)}>
+									<span>{m.label}</span><em>{m.hint}</em>
+								</button>
+							</li>
+						{/each}
+						<li class="sep">
+							<button type="button" onclick={doShutdown}><span>关机…</span><em>安全关闭</em></button>
+						</li>
+					</ul>
+				</div>
+			{/if}
+
+			<div class="taskbar">
+				<button
+					type="button"
+					class="startbtn"
+					class:open={menuOpen}
+					onclick={() => (menuOpen = !menuOpen)}
+				>
+					<span class="flag"><i></i><i></i><i></i><i></i></span>开始
+				</button>
+				<button type="button" class="taskbtn" class:on={winOpen} onclick={openWindow}>
+					下载中心 — Stelarith 资源管理器
+				</button>
+				<div class="tray"><span class="spk">◖))</span><span class="clk">{clock}</span></div>
+			</div>
+
+			{#if shutdown}
+				<button type="button" class="shutdownscreen" onclick={() => (shutdown = false)}>
+					<span>现在可以安全地关闭计算机了。</span>
+					<small>点击任意处重新开机</small>
+				</button>
+			{/if}
 		</div>
 	</Container>
 </div>
@@ -292,35 +390,286 @@
 		padding: 8px 0 28px;
 	}
 
-	/* 桌面：给浅灰窗体一个语境，避免它像白板直接贴在深色页面上 */
-	.desk {
-		margin: 12px 0 0;
-		padding: 20px 22px 26px;
-		border-radius: 10px;
-		background: radial-gradient(120% 120% at 50% 0%, #223243 0%, #141d26 55%, #0b1015 100%);
-		border: 1px solid rgba(255, 255, 255, 0.07);
+	/* ——— Win2000 桌面 ——— */
+	.desktop {
+		position: relative;
+		min-height: 736px;
+		padding: 10px 8px 44px;
+		border-radius: 6px;
+		background: radial-gradient(110% 90% at 28% 0%, #4f87ae 0%, #2f6289 45%, #1b415f 100%);
+		border: 1px solid rgba(8, 24, 38, 0.55);
 		box-shadow:
-			inset 0 1px 0 rgba(255, 255, 255, 0.05),
-			0 1px 0 rgba(0, 0, 0, 0.4);
+			inset 0 1px 0 rgba(255, 255, 255, 0.12),
+			0 18px 44px rgba(0, 0, 0, 0.5);
+		overflow: hidden;
 	}
-	.desknote {
-		max-width: 1060px;
-		margin: 0 auto 12px;
-		font: 400 10px/1 Consolas, monospace;
+	.deskmark {
+		position: absolute;
+		top: 9px;
+		right: 14px;
+		font: 400 9px/1 Consolas, monospace;
 		letter-spacing: 0.16em;
 		text-transform: uppercase;
-		color: #6f8496;
+		color: rgba(255, 255, 255, 0.4);
+	}
+	.deskicons {
+		position: absolute;
+		top: 12px;
+		left: 8px;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		z-index: 5;
+	}
+	.dicon {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 3px;
+		width: 84px;
+		padding: 4px 2px;
+		background: transparent;
+		border: 1px dotted transparent;
+		color: #eaf2f8;
+		font: 400 10px/1.3 "SimSun", "Microsoft YaHei", sans-serif;
+		cursor: pointer;
+		text-shadow: 1px 1px 1px rgba(0, 0, 0, 0.65);
+	}
+	.dicon:hover {
+		background: rgba(10, 36, 106, 0.38);
+		border-color: rgba(255, 255, 255, 0.6);
+	}
+	.ico {
+		position: relative;
+		display: block;
+	}
+	.ico.pc {
+		width: 26px;
+		height: 22px;
+		margin-top: 4px;
+		background: linear-gradient(180deg, #eef3f7, #b8c6d3);
+		border: 1px solid #4c6377;
+		box-shadow: inset 0 0 0 1px #fff;
+	}
+	.ico.pc::after {
+		content: "";
+		position: absolute;
+		left: 3px;
+		top: 3px;
+		right: 3px;
+		height: 10px;
+		background: linear-gradient(180deg, #2f6d9e, #11395a);
+	}
+	.ico.fold {
+		width: 26px;
+		height: 18px;
+		margin-top: 7px;
+		background: linear-gradient(180deg, #ffe9a0, #e8b93c);
+		border: 1px solid #b98f22;
+	}
+	.ico.fold::before {
+		content: "";
+		position: absolute;
+		top: -5px;
+		left: -1px;
+		width: 11px;
+		height: 5px;
+		background: linear-gradient(180deg, #ffe9a0, #e8b93c);
+		border: 1px solid #b98f22;
+		border-bottom: 0;
+		border-radius: 1px 1px 0 0;
+	}
+	.ico.bin {
+		width: 18px;
+		height: 20px;
+		margin-top: 6px;
+		background: linear-gradient(180deg, #e3eaf0, #a7b4c0);
+		border: 1px solid #59697a;
+		border-radius: 2px;
+	}
+	.ico.bin::before {
+		content: "";
+		position: absolute;
+		top: -5px;
+		left: -2px;
+		width: 20px;
+		height: 4px;
+		background: #c9d4dd;
+		border: 1px solid #59697a;
+		border-radius: 1px;
 	}
 
-	.window {
-		max-width: 1060px;
-		margin: 0 auto;
+	/* 任务栏 */
+	.taskbar {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: 34px;
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		padding: 0 6px;
+		background: #d4d0c8;
+		border-top: 1px solid #fff;
+		box-shadow: 0 -1px 0 #8b8880;
+		z-index: 20;
+	}
+	.flag {
+		display: grid;
+		grid-template-columns: 6px 6px;
+		gap: 1px;
+		width: 13px;
+		height: 13px;
+		transform: skewY(-7deg);
+	}
+	.flag i {
+		background: #d33f3f;
+	}
+	.flag i:nth-child(2) {
+		background: #3f8f3f;
+	}
+	.flag i:nth-child(3) {
+		background: #3f5fd3;
+	}
+	.flag i:nth-child(4) {
+		background: #d3b33f;
+	}
+	.startbtn {
+		display: flex;
+		align-items: center;
+		gap: 5px;
+		height: 26px;
+		padding: 0 8px;
+		background: #d4d0c8;
+		border: 2px outset #fff;
+		font: 700 12px/1 "SimSun", "Microsoft YaHei", sans-serif;
+		color: #000;
+		cursor: pointer;
+	}
+	.startbtn.open {
+		border-style: inset;
+	}
+	.taskbtn {
+		height: 26px;
+		max-width: 260px;
+		padding: 0 8px;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		background: #d4d0c8;
+		border: 2px outset #fff;
+		font: 400 11px/1 "SimSun", "Microsoft YaHei", sans-serif;
+		color: #000;
+		cursor: pointer;
+	}
+	.taskbtn.on {
+		border-style: inset;
+		background: #c8c4bc;
+	}
+	.tray {
+		margin-left: auto;
+		height: 24px;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 0 8px;
+		border: 2px inset #d4d0c8;
+		font: 400 11px/1 Consolas, monospace;
+		color: #000;
+	}
+	.spk {
+		font-size: 10px;
+		color: #444;
+	}
+
+	/* 开始菜单 */
+	.startmenu {
+		position: absolute;
+		left: 8px;
+		bottom: 36px;
+		width: 236px;
+		z-index: 30;
 		background: #d4d0c8;
 		border: 2px solid;
 		border-color: #f4f2ee #3c3b37 #3c3b37 #f4f2ee;
-		box-shadow:
-			0 26px 64px rgba(0, 0, 0, 0.72),
-			0 0 0 1px rgba(0, 0, 0, 0.45);
+		box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.35);
+	}
+	.smtop {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		height: 34px;
+		padding: 0 10px;
+		background: linear-gradient(90deg, #0a246a 0%, #3a6ea5 100%);
+		color: #fff;
+		font: 700 12px/1 "SimSun", "Microsoft YaHei", sans-serif;
+	}
+	.startmenu ul {
+		list-style: none;
+	}
+	.startmenu li button {
+		display: flex;
+		width: 100%;
+		align-items: baseline;
+		gap: 8px;
+		padding: 6px 12px;
+		background: transparent;
+		border: 0;
+		text-align: left;
+		cursor: pointer;
+	}
+	.startmenu li button:hover {
+		background: #0a246a;
+		color: #fff;
+	}
+	.startmenu li button span {
+		font: 400 12px/1.3 "SimSun", "Microsoft YaHei", sans-serif;
+	}
+	.startmenu li button em {
+		margin-left: auto;
+		font: 400 10px/1.3 "SimSun", sans-serif;
+		font-style: normal;
+		color: #666;
+	}
+	.startmenu li button:hover em {
+		color: #cfd9ff;
+	}
+	.startmenu li.sep {
+		border-top: 1px solid #b8b4ac;
+	}
+
+	/* 关机屏 */
+	.shutdownscreen {
+		position: absolute;
+		inset: 0;
+		z-index: 40;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
+		background: #000;
+		border: 0;
+		cursor: pointer;
+	}
+	.shutdownscreen span {
+		font: 700 18px/1.4 "SimSun", "Microsoft YaHei", sans-serif;
+		color: #e8a33d;
+	}
+	.shutdownscreen small {
+		font: 400 11px/1 "SimSun", sans-serif;
+		color: #666;
+	}
+
+	.window {
+		position: relative;
+		z-index: 10;
+		margin: 16px 36px 0 96px;
+		background: #d4d0c8;
+		border: 2px solid;
+		border-color: #f4f2ee #3c3b37 #3c3b37 #f4f2ee;
+		box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
 		font-family: Consolas, "Cascadia Mono", "SimSun", monospace;
 		color: #000;
 	}
@@ -647,6 +996,15 @@
 	}
 
 	/* 窄屏：收起日期列与分类树 */
+	@media (max-width: 1180px) {
+		.deskicons {
+			display: none;
+		}
+		.window {
+			margin: 8px 0 0;
+		}
+	}
+
 	@media (max-width: 900px) {
 		col.c4 {
 			width: 0;
