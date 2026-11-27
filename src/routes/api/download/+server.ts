@@ -2,8 +2,8 @@
  * /api/download —— 统一下载资源聚合端点（2026-10-06）。
  *
  * 把「全站可下载的东西」聚成一份统一清单，供下载中心整合面板与全站搜索消费：
- *   - 项目发行包：project-boards.json 的历史 releases + 云端 ota.json 的当前版
- *     （agent/viewer 最新版经 /api/public/ota 实时取，发版自动跟着变，不在此处另存）
+ *   - 项目发行包：只给云端当前版（agent/viewer 经 /api/public/ota 实时取）
+ *     展板里的历史 releases（0.6.45 / 0.6.46 / rc 等）属归档，不再对外提供下载
  *   - 上传资源：uploads/ 目录按扩展名分类（图片 / 视频 / 文档 / 应用）
  *
  * 统一条目：
@@ -18,7 +18,6 @@
 
 import { json } from "@sveltejs/kit";
 import { listUploads } from "$lib/server/content-store.js";
-import { getBoards } from "$lib/server/project-board.js";
 import { fetchPublished, humanSize } from "$lib/server/downloads.js";
 
 /** 扩展名 → 资源类型 */
@@ -35,27 +34,11 @@ function kindOf(filename: string): string {
 	return KIND_ORDER[ext] ?? DEFAULT_KIND;
 }
 
-/** 聚合项目发行包（历史 releases + 云端当前版） */
+/** 聚合项目发行包（仅云端当前版；历史 releases 已停止对外提供） */
 async function collectProjectReleases() {
 	const items: { id: string; type: string; title: string; desc: string; url: string; size: number; date: string }[] = [];
 
-	// 1) 本地展板历史 releases（v1.0.x 等云端没有的归档）
-	for (const b of getBoards()) {
-		for (const r of b.releases ?? []) {
-			if (!r?.id || !r?.name) continue;
-			items.push({
-				id: `${b.slug}__${r.id}`,
-				type: "project",
-				title: r.name || r.tag,
-				desc: r.notes || b.tagline || b.slug,
-				url: r.url || "",
-				size: r.size || 0,
-				date: (r.createdAt || "").slice(0, 10)
-			});
-		}
-	}
-
-	// 2) 云端当前版（agent/viewer），发版自动跟着变
+	// 云端当前版（agent/viewer），发版自动跟着变
 	const products = [
 		{ id: "agent", title: "星集控被控端（教室机）" },
 		{ id: "viewer", title: "星集控管理端（老师机）" }

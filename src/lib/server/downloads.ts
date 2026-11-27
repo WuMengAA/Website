@@ -25,11 +25,32 @@ export type PublishedPackage = {
 
 export type PublishState = { published: true; latest: PublishedPackage } | { published: false; error?: string };
 
+/**
+ * 60s 内存缓存：下载中心每次刷新都去云端问一次，会让公开页陪着 TLS 隧道冷启动一起等；
+ * 云端抖动时更要命 —— 历史 releases 已不再兜底，取不到就等于整个"项目发行"分类空掉。
+ * 成功缓存 60s、失败缓存 15s（失败也缓存是为了不把隧道打爆）。
+ */
+const CACHE_TTL_OK = 60_000;
+const CACHE_TTL_FAIL = 15_000;
+const cache = new Map<string, { at: number; state: PublishState }>();
+
 export async function fetchPublished(product: "agent" | "viewer"): Promise<PublishState> {
+	const hit = cache.get(product);
+	if (hit) {
+		const ttl = hit.state.published ? CACHE_TTL_OK : CACHE_TTL_FAIL;
+		if (Date.now() - hit.at < ttl) return hit.state;
+	}
+	const state = await fetchRemote(product);
+	cache.set(product, { at: Date.now(), state });
+	return state;
+}
+
+async function fetchRemote(product: "agent" | "viewer"): Promise<PublishState> {
 	const url = `${CLOUD_PUBLIC_BASE}/api/public/ota?product=${product}`;
 	try {
-		// 3 秒超时：这是公开页，访客不该为云端慢而干等。
-		const res = await fetch(url, { signal: AbortSignal.timeout(3000) });
+		// 8 秒超时：隧道冷启动实测可到 10s，3s 会让公开页直接丢整类；
+		// 缓存命中后访客基本不用等云端。
+		const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
 		if (!res.ok) return { published: false, error: `云端返回 HTTP ${res.status}` };
 		const j = (await res.json()) as {
 			ok?: boolean;
