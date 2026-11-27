@@ -10,6 +10,7 @@
 	import Seo from "$lib/components/Seo.svelte";
 	import { Search } from "@lucide/svelte";
 	import { onMount } from "svelte";
+	import { invalidateAll } from "$app/navigation";
 
 	type Item = {
 		id: string;
@@ -26,8 +27,9 @@
 
 	const items = $derived(data.allItems as Item[]);
 
-	let query = $state("");
-	let activeType = $state("");
+	// URL 上带 ?q= / ?type= 时直接落位（按分类的链接可分享、可被搜索收录）
+	let query = $state(data.initialQ ?? "");
+	let activeType = $state(data.initialType ?? "");
 	let sortKey = $state<"title" | "size" | "date">("date");
 	let sortDir = $state<1 | -1>(-1);
 	let selected = $state<string[]>([]);
@@ -241,7 +243,15 @@
 					<Search class="size-3.5 opacity-60" />
 					<input bind:value={query} type="search" placeholder="搜索全部资源（名称 / 说明）…" />
 				</div>
-				<button type="button" class="tbtn" onclick={() => (query = "", (activeType = ""))}>刷新</button>
+				<button
+					type="button"
+					class="tbtn"
+					onclick={async () => {
+						query = "";
+						activeType = "";
+						await invalidateAll();
+					}}>刷新</button
+				>
 				<button type="button" class="tbtn" onclick={doBatch} disabled={selected.length === 0}>批量下载</button>
 				<button type="button" class="tbtn" onclick={doExport}>导出清单</button>
 				<button type="button" class="tbtn tbtn-sm-hide" onclick={selectAllVisible}>全选</button>
@@ -273,7 +283,7 @@
 						<span class="crumb">{activeType ? TYPE_LABEL[activeType] : "按修改日期倒序"}</span>
 					</div>
 
-					<div class="grid">
+					<div class="filelist">
 						<table>
 							<colgroup>
 								<col class="c1" /><col class="c2" /><col class="c3" /><col class="c4" /><col class="c5" /><col class="c6" />
@@ -292,7 +302,13 @@
 								{#if visible.length === 0}
 									<tr>
 										<td colspan="6" class="empty">
-											{query ? `没有找到与「${query}」相关的资源` : "还没有可下载的资源"}
+											{#if query}
+												没有找到与「{query}」相关的资源
+											{:else if data.cloudDown && (activeType === "project" || activeType === "")}
+												云端版本信息暂时取不到 — 稍后点「刷新」重试
+											{:else}
+												还没有可下载的资源
+											{/if}
 										</td>
 									</tr>
 								{:else}
@@ -863,7 +879,7 @@
 	}
 
 	/* 表格 */
-	.grid {
+	.filelist {
 		flex: 1;
 		min-height: 0;
 		margin: 0 4px 4px;

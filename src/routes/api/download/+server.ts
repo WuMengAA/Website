@@ -35,7 +35,10 @@ function kindOf(filename: string): string {
 }
 
 /** 聚合项目发行包（仅云端当前版；历史 releases 已停止对外提供） */
-async function collectProjectReleases() {
+async function collectProjectReleases(): Promise<{
+	items: { id: string; type: string; title: string; desc: string; url: string; size: number; date: string }[];
+	down: boolean;
+}> {
 	const items: { id: string; type: string; title: string; desc: string; url: string; size: number; date: string }[] = [];
 
 	// 云端当前版（agent/viewer），发版自动跟着变
@@ -58,7 +61,8 @@ async function collectProjectReleases() {
 		}
 	}));
 
-	return items;
+	// 一个产品都取不到 = 云端这轮不可用，调用方据此给「暂时取不到」而不是「还没有资源」
+	return { items, down: items.length === 0 };
 }
 
 /** 聚合上传资源（按扩展名分类） */
@@ -79,8 +83,8 @@ export async function GET({ url }: { url: URL }) {
 	const rawType = url.searchParams.get("type") || "";
 	const types = rawType.split(",").map((s) => s.trim()).filter(Boolean);
 
-	const [projectReleases, uploads] = await Promise.all([await collectProjectReleases(), Promise.resolve(collectUploads())]);
-	let items = [...projectReleases, ...uploads];
+	const [releases, uploads] = await Promise.all([collectProjectReleases(), Promise.resolve(collectUploads())]);
+	let items = [...releases.items, ...uploads];
 
 	if (q) {
 		items = items.filter((i) => i.title.toLowerCase().includes(q) || i.desc.toLowerCase().includes(q));
@@ -94,6 +98,8 @@ export async function GET({ url }: { url: URL }) {
 	return json({
 		ok: true,
 		total: items.length,
+		// 云端版本取不到时为 true，页面据此显示「暂时取不到」而不是「还没有资源」
+		cloudDown: releases.down,
 		items: items.map((i) => ({ ...i, sizeText: humanSize(i.size) })),
 		types: { project: "项目发行", image: "图片", video: "视频", doc: "文档", app: "应用" }
 	});

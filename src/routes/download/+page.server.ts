@@ -20,15 +20,22 @@ const TYPES: { key: string; label: string }[] = [
 ];
 
 /** 从公开下载端点拉全量（服务端聚合，避免浏览器直连云端）。 */
-async function fetchAll(): Promise<{ id: string; type: string; title: string; desc: string; url: string; size: number; date: string; sizeText: string }[]> {
+async function fetchAll(): Promise<{
+	items: { id: string; type: string; title: string; desc: string; url: string; size: number; date: string; sizeText: string }[];
+	cloudDown: boolean;
+}> {
 	const base = process.env.SITE_ORIGIN || "http://127.0.0.1:8090";
 	try {
-		const res = await fetch(`${base}/api/download`, { signal: AbortSignal.timeout(5000) });
-		if (!res.ok) return [];
-		const j = (await res.json()) as { ok?: boolean; items?: unknown[] };
-		return Array.isArray(j.items) ? (j.items as never[]) : [];
+		// 12s：/api/download 内部要等云端 ota（超时 8s），5s 会先把自己截断成"没有资源"
+		const res = await fetch(`${base}/api/download`, { signal: AbortSignal.timeout(12000) });
+		if (!res.ok) return { items: [], cloudDown: false };
+		const j = (await res.json()) as { ok?: boolean; items?: unknown[]; cloudDown?: boolean };
+		return {
+			items: Array.isArray(j.items) ? (j.items as never[]) : [],
+			cloudDown: j.cloudDown === true
+		};
 	} catch {
-		return [];
+		return { items: [], cloudDown: false };
 	}
 }
 
@@ -37,11 +44,12 @@ export const load: PageServerLoad = async ({ url }) => {
 	const rawType = url.searchParams.get("type") || "";
 	const type = TYPES.some((t) => t.key === rawType) ? rawType : "";
 
-	const allItems = await fetchAll();
+	const { items: allItems, cloudDown } = await fetchAll();
 
 	// 客户端继续过滤（q / type 变化不重新拉全量；数据量小，一次拉齐更顺滑）
 	return {
 		allItems,
+		cloudDown,
 		types: TYPES,
 		initialQ: q,
 		initialType: type
