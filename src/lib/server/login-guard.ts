@@ -1,12 +1,11 @@
 /**
  * 登录防爆破（2026-09-27 安全网补强）：账号级 + IP 级双维度计数，
- * 5 次失败锁 15 分钟，指数退避，上限 8 小时。数据落 SQLite，重启不清零。
+ * 默认 5 次失败锁 15 分钟、指数退避、8 小时封顶。数据落 SQLite，重启不清零。
+ * 2026-11-28：阈值改由 security-config 提供（后台 /admin/security 可调），
+ * 缺省值与上面这组数字逐字一致 —— 不建配置文件行为不变。
  */
 import { getDb, nowIso } from "./db.js";
-
-const MAX_FAILS = 5;
-const LOCK_BASE_MIN = 15;
-const LOCK_CAP_MIN = 8 * 60;
+import { getSecurityConfig } from "./security-config.js";
 
 export interface LoginLock {
 	locked: boolean;
@@ -51,6 +50,7 @@ export async function checkLoginLock(username: string, ip: string): Promise<Logi
 
 export async function recordLoginFailure(username: string, ip: string): Promise<{ locked: boolean; retryAfterSec: number }> {
 	const now = Date.now();
+	const cfg = getSecurityConfig();
 	await ensureTable();
 	const db = getDb();
 	let locked = false;
@@ -61,9 +61,9 @@ export async function recordLoginFailure(username: string, ip: string): Promise<
 			{ fail_count: number; locked_until: string } | undefined;
 		const count = (row?.fail_count || 0) + 1;
 		let until = "";
-		if (count >= MAX_FAILS) {
-			const rounds = Math.floor((count - MAX_FAILS) / MAX_FAILS) + 1;
-			const minutes = Math.min(LOCK_BASE_MIN * Math.pow(2, rounds - 1), LOCK_CAP_MIN);
+		if (count >= cfg.maxFails) {
+			const rounds = Math.floor((count - cfg.maxFails) / cfg.maxFails) + 1;
+			const minutes = Math.min(cfg.lockBaseMin * Math.pow(2, rounds - 1), cfg.lockCapMin);
 			until = new Date(now + minutes * 60 * 1000).toISOString();
 			retry = Math.max(retry, minutes * 60);
 			locked = true;

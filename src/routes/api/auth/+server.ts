@@ -18,6 +18,9 @@ import {
 	resendVerification
 } from "$lib/server/auth.js";
 import { checkLoginLock, recordLoginFailure, clearLoginFailures } from "$lib/server/login-guard.js";
+// 2026-11-28：会话天数的默认值改由安全策略提供（后台 /admin/security 可调），
+// 请求体显式传 ttl_days 时仍以请求为准。
+import { getSecurityConfig } from "$lib/server/security-config.js";
 import { listUsersOverview, recordActivity } from "$lib/server/activity.js";
 import { syncUserToCims } from "$lib/server/cims-account.js";
 import { can, type Role } from "$lib/permissions.js";
@@ -63,8 +66,8 @@ export async function POST(event: RequestEvent) {
 			// 仅「密码错误」与「停用」两种情形走到此处（停用由 verifyLogin 返回 null）。
 			return json({ error: "用户名或密码错误" }, { status: 401 });
 		}
-		// 登录时限（天）：默认 30，可选 60/120，过期需重新登录（2026-09-27 安全改造）。
-		const ttlDays = Math.min(Math.max(Number(body.ttl_days ?? 30), 1), 365);
+		// 登录时限（天）：默认取安全策略（缺省 30），可选 60/120，过期需重新登录（2026-09-27 安全改造）。
+		const ttlDays = Math.min(Math.max(Number(body.ttl_days ?? getSecurityConfig().sessionTtlDays), 1), 365);
 		const token = await makeToken(user, { ...meta, ttlDays });
 		cookies.set("admin_token", token, {
 			path: "/",
