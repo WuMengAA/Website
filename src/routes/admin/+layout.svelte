@@ -72,6 +72,13 @@
 		// 治理：L5 站长
 		{ title: "用户管理", url: "/admin/users", icon: UsersRound, need: "manageUsers" },
 		{ title: "权限总览", url: "/admin/permissions", icon: ShieldCheck, need: "viewConsole" },
+			// 安全中心（2026-11-28）：登录防爆破阈值 / 会话天数 / 当前锁定名单 / 审计流。
+			// 查看门槛 viewAdmin（管理员都该看得见登录风险）；改策略要 manageSettings（站长级，由 API 校验）。
+			{ title: "安全中心", url: "/admin/security", icon: ShieldCheck, need: "viewAdmin" },
+			// 备份站 / 开放 API（2026-11-28）：两页此前只能敲 URL，入口统一在这里补齐。
+			// 备份能整库下载与恢复，属站长级；开放 API 的令牌列表可读，签发/吊销在 API 里按 manageSettings 校验。
+			{ title: "备份站", url: "/admin/backup", icon: Archive, need: "manageSettings" },
+			{ title: "开放 API", url: "/admin/open-api", icon: Globe, need: "viewAdmin" },
 		{ title: "归档管理", url: "/admin/archives", icon: Archive, need: "moderate" },
 		// 登录授权 / API：本站作为授权服务器，供星集控桌面端 / VoiceHub 登录。
 		// 门槛用 manageOAuth（新增的能力位，站长持有）—— 这页能看也能改 client_secret，
