@@ -1,5 +1,38 @@
 # Stelarith CMS 部署指南
 
+## 生产现状（2026-11-28 确立 · 唯一真源）
+
+站点已迁到云服务器，**域名、DNS、Cloudflare 配置均未改动**，访问路径：
+
+```
+浏览器 → Cloudflare → 隧道 9d95ef14 → 云服务器 147.139.166.233:8090 → node build/index.js
+```
+
+| 组件 | 位置 | 说明 |
+|---|---|---|
+| 站点代码/数据 | `/home/admin/stelarith-site-src`（服务器） | build + content + uploads + node_modules，属主 admin |
+| 站点服务 | systemd `stelarith-site`（enabled，Restart=always） | 环境变量 PORT=8090 / ORIGIN / COOKIE_SECURE 等写在 unit 里 |
+| 隧道连接器 | systemd `cloudflared-site`（enabled） | `/usr/local/bin/cloudflared tunnel run --token <9d95ef14>` |
+| 本机（Windows） | 计划任务 `StelarithServer` → 仓库根 `run-prod.bat` | **灾备副本**，由 BootTrigger + 5 分钟重复触发器守护；隧道 `Cloudflared-Stelarith-Tunnel` 已 Disabled，因此本机不接公网 |
+
+**数据真源在服务器。** 本机副本仅供回滚演练，禁止在本机后台写入内容（否则两套 content 分叉）。
+
+更新上线（代码）：
+
+```bash
+# 1) 本机干净树构建（勿在脏工作区直接 build）
+node node_modules/vite/bin/vite.js build
+# 2) 打包运行产物与配置
+tar -czf _deploy_A.tgz build package.json package-lock.json site-crash-guard.cjs loadenv.cjs .env
+scp _deploy_A.tgz root@147.139.166.233:/home/admin/
+# 3) 服务器解压覆盖，重启服务（数据目录 content/uploads 不要覆盖）
+ssh root@147.139.166.233 'tar -xzf /home/admin/_deploy_A.tgz -C /home/admin/stelarith-site-src && chown -R admin:admin /home/admin/stelarith-site-src && systemctl restart stelarith-site'
+```
+
+回滚：本机 `Enable-ScheduledTask StelarithServer` + 启用 `Cloudflared-Stelarith-Tunnel` 两个隧道连接器会分流流量，**不要同时开**——宁可短时 502 也不要双真源。
+
+---
+
 本指南覆盖多种部署方式。项目基于 SvelteKit + adapter-auto，可针对目标平台切换 adapter。
 
 ## 重要：数据与部署模式
