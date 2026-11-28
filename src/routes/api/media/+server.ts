@@ -2,6 +2,9 @@ import { json } from "@sveltejs/kit";
 import { uploadFile, listUploads, deleteUpload } from "$lib/server/content-store.js";
 import { getApiUser } from "$lib/server/api-auth.js";
 import { can } from "$lib/permissions.js";
+// 附件库的上传/删除此前只挡住权限、不记审计 —— 出事时查不到"谁删了这张图"。
+// recordActivity 现在同时落 SQLite 活动表与哈希链账本（2026-11-28）。
+import { recordActivity } from "$lib/server/activity.js";
 
 /**
  * 附件库三个方法统一走这一关（T11，2026-10-03）。
@@ -53,13 +56,31 @@ export async function POST({ request }) {
 	const buffer = Buffer.from(await file.arrayBuffer());
 	const result = uploadFile(file.name, buffer);
 	if (result.error) return json({ error: result.error }, { status: 400 });
+	const user = await getApiUser(request);
+	await recordActivity({
+		username: user?.username || "",
+		role: user?.role,
+		action: "media_upload",
+		target: file.name,
+		detail: `${buffer.length} B → ${result.url}`
+	});
 	return json({ url: result.url, filename: file.name });
 }
 
 export async function DELETE({ request }) {
 	const stop = await blocked(request);
 	if (stop) return stop;
+	const user = await getApiUser(request);
 	const { filename } = await request.json();
 	const ok = deleteUpload(filename);
+	if (ok) {
+		await recordActivity({
+			username: user?.username || "",
+			role: user?.role,
+			action: "media_delete",
+			target: String(filename || ""),
+			detail: "附件库删除"
+		});
+	}
 	return json({ ok });
 }

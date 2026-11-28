@@ -7,6 +7,22 @@
  * - `listUsersOverview` 给后台用户管理页一次性返回「账号 + 在线 + 会话数 + 活动数」。
  */
 import { getDb, nowIso } from "./db.js";
+import path from "node:path";
+import { CONTENT_DIR } from "./paths.js";
+import { createAuditLog } from "../../../packages/audit-core/audit-log.mjs";
+
+/**
+ * 哈希链账本（2026-11-28）：每条动作在写入 activities 表后，再追加到 append-only + 哈希链的账本。
+ *
+ * 为什么集中放在 recordActivity 里而不是逐个改调用点：
+ *   审计点已经散在 16 个文件里，还有一处（媒体删除）根本没记 —— 逐个补必漏。
+ *   集中在唯一写入函数上，任何走 recordActivity 的路径自动进链，不必记得"这里也要审计"。
+ *
+ * 为什么浏览类动作不进链：hooks 每次 HTML 导航都记一条 action="view"，
+ *   进链只会把真正的审计淹在翻页噪音里（链是冷数据，不是访问日志）。
+ */
+const auditLedger = createAuditLog({ dir: path.join(CONTENT_DIR, "audit") });
+const LEDGER_SKIP = new Set(["view"]);
 
 /** 在线判定窗口：5 分钟。 */
 export const ONLINE_WINDOW_MS = 5 * 60 * 1000;
@@ -28,6 +44,8 @@ export type ActivityAction =
 export interface ActivityInput {
 	userId?: number | null;
 	username?: string;
+	/** 动作发生时的角色（activity 表不存角色，但"谁以什么权限干的"是审计的关键信息） */
+	role?: string;
 	action: ActivityAction | string;
 	target?: string;
 	detail?: string;
@@ -65,10 +83,10 @@ function throttled(key: string): boolean {
 }
 
 export async function recordActivity(input: ActivityInput, opts: { throttle?: boolean } = {}): Promise<void> {
+	const target = (input.target || "").slice(0, 300);
+	const key = `${input.userId ?? input.username ?? "-"}|${input.action}|${target}`;
+	if (opts.throttle && throttled(key)) return;
 	try {
-		const target = (input.target || "").slice(0, 300);
-		const key = `${input.userId ?? input.username ?? "-"}|${input.action}|${target}`;
-		if (opts.throttle && throttled(key)) return;
 		await getDb()
 			.prepare(
 				`INSERT INTO activities (user_id, username, action, target, detail, ip, user_agent, created_at)
@@ -84,8 +102,36 @@ export async function recordActivity(input: ActivityInput, opts: { throttle?: bo
 				(input.userAgent || "").slice(0, 300),
 				nowIso()
 			);
-	} catch { /* 活动记录失败不应影响主流程 */ }
+	} catch {
+		/* 活动记录失败不应影响主流程 */
+		return;
+	}
+	// 热数据落库成功后再进冷账本；账本失败同样不挡业务（activity 表里还有一份可查的）。
+	try {
+		if (!LEDGER_SKIP.has(String(input.action))) {
+			auditLedger.append({
+				actor: input.username || "",
+				role: input.role || "",
+				action: String(input.action),
+				target,
+				detail: input.detail || "",
+				ip: input.ip || "",
+				ua: input.userAgent || ""
+			});
+		}
+	} catch {
+		/* 账本写失败不影响本次请求 */
+	}
 }
+
+/* ---------- 账本查询 / 完整性校验（供后台 /admin/security 与运维脚本用） ---------- */
+
+/** 最近 N 条账本记录（新的在前）。 */
+export const auditTail = (limit = 50) => auditLedger.tail({ limit });
+/** 逐行重算哈希链，返回第一处断点（null = 自洽）。 */
+export const auditVerify = () => auditLedger.verify();
+/** 当前链头，可定时发到外部系统做锚定（防整份文件被替换）。 */
+export const auditHead = () => auditLedger.head();
 
 export interface ActivityQuery {
 	limit?: number;
