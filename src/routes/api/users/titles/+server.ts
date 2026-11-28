@@ -94,6 +94,7 @@ export async function POST(event: RequestEvent) {
 	recordActivity({
 		userId: me.id,
 		username: me.username,
+		role: me.role,
 		action: "user_titles_set",
 		target: username,
 		detail: `覆盖写称号：${clean.join(",") || "(空→回退角色预设" + titlesOf(target.role).join(",") + ")"}`,

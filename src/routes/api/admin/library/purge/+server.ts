@@ -19,6 +19,7 @@ export async function POST(event: RequestEvent) {
 	recordActivity({
 		userId: user.id,
 		username: user.username,
+		role: user.role,
 		action: "other",
 		target: `purge-user:${userId}`,
 		detail: `清理 ${removed} 个附件`

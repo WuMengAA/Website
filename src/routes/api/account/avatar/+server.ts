@@ -59,6 +59,7 @@ export async function POST(event: RequestEvent) {
 		recordActivity({
 			userId: user.id,
 			username: user.username,
+			role: user.role,
 			action: "profile_update",
 			target: user.username,
 			detail: "更换头像"

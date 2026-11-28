@@ -1,12 +1,13 @@
 import { verifyToken } from "$lib/server/auth.js";
 import type { Role } from "$lib/permissions.js";
 
-export async function getApiUser(request: Request): Promise<{ username: string; role: Role } | null> {
+export async function getApiUser(request: Request): Promise<{ id?: number; username: string; role: Role } | null> {
 	const cookie = request.headers.get("cookie");
 	const token = cookie?.match(/admin_token=([^;]+)/)?.[1] || "";
 	const user = await verifyToken(token);
 	if (!user) return null;
-	return { username: (await user).username, role: (await user).role };
+	// id 透出给审计记账：账本要回答「谁以什么权限干的」，仅有用户名不够定位账号。
+	return { id: user.id, username: user.username, role: user.role };
 }
 
 // canManage 已抽到 can-manage.ts（纯函数、可脱离 SvelteKit 单测），这里 re-export 保持调用点不变。

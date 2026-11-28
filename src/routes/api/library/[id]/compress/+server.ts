@@ -20,7 +20,7 @@ export async function POST(event: RequestEvent) {
 	try {
 		if (mode === "restore") {
 			const r = await restoreOriginal(user.id, id);
-			recordActivity({ userId: user.id, username: user.username, action: "other", target: `restore:${f.filename}` });
+			recordActivity({ userId: user.id, username: user.username, role: user.role, action: "other", target: `restore:${f.filename}` });
 			return json({ ok: true, mode: "restore", ...r, file: await getFile(user.id, id) });
 		}
 		const r = await recompressFile(user.id, id, format, {
@@ -30,6 +30,7 @@ export async function POST(event: RequestEvent) {
 		recordActivity({
 			userId: user.id,
 			username: user.username,
+			role: user.role,
 			action: "other",
 			target: `compress:${f.filename}`,
 			detail: `${r.appliedFormat} 省下 ${r.savedBytes} B`

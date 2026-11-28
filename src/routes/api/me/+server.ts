@@ -194,6 +194,7 @@ export async function PUT(event: RequestEvent) {
 	recordActivity({
 		userId: user.id,
 		username: user.username,
+		role: user.role,
 		action: "profile_update",
 		target: user.username,
 		ip,

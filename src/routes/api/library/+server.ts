@@ -98,6 +98,7 @@ export async function POST(event: RequestEvent) {
 		recordActivity({
 			userId: user.id,
 			username: user.username,
+			role: user.role,
 			action: "other",
 			target: `upload:${saved.file.filename}`,
 			detail: saved.compressionRatio != null ? `压缩至 ${Math.round(saved.compressionRatio * 100)}%` : "原样"

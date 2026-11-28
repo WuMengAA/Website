@@ -70,7 +70,7 @@ export async function POST(event: RequestEvent) {
 			status: body.status
 		});
 		if (r.ok) {
-			recordActivity({ userId: me.id, username: me.username, action: "user_update", target: body.username, ip, userAgent: ua });
+			recordActivity({ userId: me.id, username: me.username, role: me.role, action: "user_update", target: body.username, ip, userAgent: ua });
 			// 镜像到 CIMS：角色 / 邮箱 / 显示名 / 停启用 / 班级年级。
 			// 取更新后的用户记录（而不是请求体）作为同步源，避免把未填的字段覆盖成空。
 			const after = await getUser(body.username);
@@ -98,7 +98,7 @@ export async function POST(event: RequestEvent) {
 		const before = await getUser(body.username);
 		const r = await deleteUser(body.username);
 		if (r.ok) {
-			recordActivity({ userId: me.id, username: me.username, action: "user_delete", target: body.username, ip, userAgent: ua });
+			recordActivity({ userId: me.id, username: me.username, role: me.role, action: "user_delete", target: body.username, ip, userAgent: ua });
 			// CIMS 侧没有「删除用户」，用停用表达「该账号不再可用」——
 			// 直接删会导致该账号在 CIMS 的历史审计/资源归属断链。
 			if (before?.email) {
@@ -114,7 +114,7 @@ export async function POST(event: RequestEvent) {
 			return json({ error: "无权限" }, { status: 403 });
 		}
 		const n = await revokeSessions(body.username || me.username);
-		recordActivity({ userId: me.id, username: me.username, action: "session_revoke", target: body.username || me.username, detail: `吊销 ${n} 个会话`, ip, userAgent: ua });
+		recordActivity({ userId: me.id, username: me.username, role: me.role, action: "session_revoke", target: body.username || me.username, detail: `吊销 ${n} 个会话`, ip, userAgent: ua });
 		return json({ ok: true, revoked: n });
 	}
 

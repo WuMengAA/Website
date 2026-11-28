@@ -10,6 +10,7 @@ import {
 	updateProfile,
 	adminUpdateUser,
 	getUser,
+	getUserByEmail,
 	revokeSessions,
 	verifyToken,
 	markLogin,
@@ -55,13 +56,15 @@ export async function POST(event: RequestEvent) {
 		// ── 防爆破（2026-09-27）：命中锁定直接拒绝，不验密码（省 CPU 也在明示"别试了"）
 		const lock = await checkLoginLock(username, meta.ip);
 		if (lock.locked) {
-			recordActivity({ username, action: "login", detail: "账号/来源已锁定，拒绝尝试", ip: meta.ip, userAgent: meta.userAgent });
+			const attempted = await getUser(username) ?? await getUserByEmail(username);
+			recordActivity({ username, role: attempted?.role || "", action: "login", detail: "账号/来源已锁定，拒绝尝试", ip: meta.ip, userAgent: meta.userAgent });
 			return json({ error: "尝试过于频繁，请 " + Math.ceil(lock.retryAfterSec / 60) + " 分钟后再试" }, { status: 429 });
 		}
 		const user = await verifyLogin(username, password);
 		if (!user) {
 			await recordLoginFailure(username, meta.ip);
-			recordActivity({ username, action: "login", detail: "密码错误（失败计数）", ip: meta.ip, userAgent: meta.userAgent });
+			const attempted = await getUser(username) ?? await getUserByEmail(username);
+			recordActivity({ username, role: attempted?.role || "", action: "login", detail: "密码错误（失败计数）", ip: meta.ip, userAgent: meta.userAgent });
 			// 待验证(pending)用户现在允许登录（身份=未认证用户），故这里不再单独拦截；
 			// 仅「密码错误」与「停用」两种情形走到此处（停用由 verifyLogin 返回 null）。
 			return json({ error: "用户名或密码错误" }, { status: 401 });
@@ -80,7 +83,7 @@ export async function POST(event: RequestEvent) {
 		});
 		await markLogin(user.username, meta.ip);
 		await clearLoginFailures(user.username, meta.ip);
-		recordActivity({ userId: user.id, username: user.username, action: "login", ip: meta.ip, userAgent: meta.userAgent });
+		recordActivity({ userId: user.id, username: user.username, role: user.role, action: "login", ip: meta.ip, userAgent: meta.userAgent });
 		return json({
 			ok: true,
 			user: {
@@ -99,7 +102,7 @@ export async function POST(event: RequestEvent) {
 		const current = await verifyToken(cookies.get("admin_token"));
 		await destroySession(cookies.get("admin_token"));
 		if (current) {
-			recordActivity({ userId: current.id, username: current.username, action: "logout", ip: meta.ip, userAgent: meta.userAgent });
+			recordActivity({ userId: current.id, username: current.username, role: current.role, action: "logout", ip: meta.ip, userAgent: meta.userAgent });
 		}
 		cookies.delete("admin_token", { path: "/" });
 		return json({ ok: true });
@@ -123,8 +126,9 @@ export async function POST(event: RequestEvent) {
 			}).catch((e) => console.error("[cims-sync]", e));
 		}
 
+		const created = result.username ? await getUser(result.username) : null;
 		recordActivity({
-			userId: 0, username: result.username || "", action: "user_register",
+			userId: created?.id ?? null, username: result.username || "", role: created?.role || "", action: "user_register",
 			detail: "开放注册（未认证，立即可用）", ip: meta.ip, userAgent: meta.userAgent
 		});
 		// 注册即 active + 未认证：账号立即可用，邮箱验证为可选增强。
@@ -147,8 +151,9 @@ export async function POST(event: RequestEvent) {
 	if (action === "resend_verification") {
 		const result = await resendVerification(body.identifier);
 		if (!result.ok) return json({ error: result.error }, { status: 400 });
+		const target = await getUser(body.identifier) ?? await getUserByEmail(body.identifier);
 		recordActivity({
-			userId: 0, username: body.identifier || "", action: "user_verify_resend",
+			userId: target?.id ?? null, username: body.identifier || "", role: target?.role || "", action: "user_verify_resend",
 			ip: meta.ip, userAgent: meta.userAgent
 		});
 		// 邮箱验证为可选增强：仅回传 mailAvailable，verifyToken 始终不离开服务端。
@@ -183,7 +188,7 @@ export async function POST(event: RequestEvent) {
 				}).catch((e) => console.error("[cims-sync]", e));
 			}
 			recordActivity({
-				userId: current.id, username: current.username, action: "user_create",
+				userId: current.id, username: current.username, role: current.role, action: "user_create",
 				target: body.username, detail: `角色 ${body.role || "editor"}`, ip: meta.ip, userAgent: meta.userAgent
 			});
 		}
@@ -200,7 +205,7 @@ export async function POST(event: RequestEvent) {
 		const result = await deleteUser(body.username);
 		if (result.ok) {
 			recordActivity({
-				userId: current.id, username: current.username, action: "user_delete",
+				userId: current.id, username: current.username, role: current.role, action: "user_delete",
 				target: body.username, ip: meta.ip, userAgent: meta.userAgent
 			});
 		}
@@ -218,7 +223,7 @@ export async function POST(event: RequestEvent) {
 		const currentPassword = body.currentPassword || "";
 		if (!await verifyLogin(verifyTarget, currentPassword)) {
 			recordActivity({
-				userId: current.id, username: current.username, action: "password_change",
+				userId: current.id, username: current.username, role: current.role, action: "password_change",
 				detail: "复核失败（密码不正确），已拒绝", target, ip: meta.ip, userAgent: meta.userAgent
 			});
 			return json({ error: "当前密码不正确，已拒绝修改" }, { status: 400 });
@@ -226,7 +231,7 @@ export async function POST(event: RequestEvent) {
 		const result = await changePassword(target, body.newPassword);
 		if (result.ok) {
 			recordActivity({
-				userId: current.id, username: current.username, action: "password_change",
+				userId: current.id, username: current.username, role: current.role, action: "password_change",
 				target, ip: meta.ip, userAgent: meta.userAgent
 			});
 		}
@@ -254,7 +259,7 @@ export async function POST(event: RequestEvent) {
 		});
 		if (result.ok) {
 			recordActivity({
-				userId: current.id, username: current.username, action: "profile_update",
+				userId: current.id, username: current.username, role: current.role, action: "profile_update",
 				target, ip: meta.ip, userAgent: meta.userAgent
 			});
 		}
@@ -284,7 +289,7 @@ export async function POST(event: RequestEvent) {
 			if (body.role) bits.push(`角色→${body.role}`);
 			if (body.status) bits.push(`状态→${body.status}`);
 			recordActivity({
-				userId: current.id, username: current.username, action: "user_update",
+				userId: current.id, username: current.username, role: current.role, action: "user_update",
 				target: body.username, detail: bits.join("，"), ip: meta.ip, userAgent: meta.userAgent
 			});
 		}
@@ -297,7 +302,7 @@ export async function POST(event: RequestEvent) {
 		}
 		const n = await revokeSessions(body.username || current.username);
 		recordActivity({
-			userId: current.id, username: current.username, action: "session_revoke",
+			userId: current.id, username: current.username, role: current.role, action: "session_revoke",
 			target: body.username || current.username, detail: `吊销 ${n} 个会话`, ip: meta.ip, userAgent: meta.userAgent
 		});
 		return json({ ok: true, revoked: n });

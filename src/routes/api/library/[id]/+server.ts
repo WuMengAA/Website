@@ -35,7 +35,7 @@ export async function PATCH(event: RequestEvent) {
 		setFileWatermark(user.id, id, body.watermark === true || body.watermark === 1 || body.watermark === "1");
 	}
 
-	recordActivity({ userId: user.id, username: user.username, action: "other", target: `file-update:${id}` });
+	recordActivity({ userId: user.id, username: user.username, role: user.role, action: "other", target: `file-update:${id}` });
 	return json({ ok: true, file: await getFile(user.id, id) });
 }
 
@@ -45,6 +45,6 @@ export async function DELETE(event: RequestEvent) {
 	const id = paramId(event);
 	if (!id || !await getFile(user.id, id)) return json({ error: "附件不存在" }, { status: 404 });
 	await deleteFile(user.id, id);
-	recordActivity({ userId: user.id, username: user.username, action: "other", target: `file-delete:${id}` });
+	recordActivity({ userId: user.id, username: user.username, role: user.role, action: "other", target: `file-delete:${id}` });
 	return json({ ok: true });
 }

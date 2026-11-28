@@ -58,6 +58,7 @@ export async function POST({ request }) {
 	if (result.error) return json({ error: result.error }, { status: 400 });
 	const user = await getApiUser(request);
 	await recordActivity({
+		userId: user?.id ?? null,
 		username: user?.username || "",
 		role: user?.role,
 		action: "media_upload",
@@ -75,6 +76,7 @@ export async function DELETE({ request }) {
 	const ok = deleteUpload(filename);
 	if (ok) {
 		await recordActivity({
+			userId: user?.id ?? null,
 			username: user?.username || "",
 			role: user?.role,
 			action: "media_delete",

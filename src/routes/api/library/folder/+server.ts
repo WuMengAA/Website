@@ -20,6 +20,6 @@ export async function POST(event: RequestEvent) {
 	}
 
 	const folder = await createFolder(user.id, String(form.get("name") ?? ""), parentId);
-	recordActivity({ userId: user.id, username: user.username, action: "other", target: `folder:${folder.name}` });
+	recordActivity({ userId: user.id, username: user.username, role: user.role, action: "other", target: `folder:${folder.name}` });
 	return json({ ok: true, folder });
 }

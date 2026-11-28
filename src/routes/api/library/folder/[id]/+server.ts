@@ -16,7 +16,7 @@ export async function PATCH(event: RequestEvent) {
 	const name = String((body as { name?: string }).name ?? "").trim();
 	if (!name) return json({ error: "目录名不能为空" }, { status: 400 });
 	renameFolder(user.id, id, name);
-	recordActivity({ userId: user.id, username: user.username, action: "other", target: `folder-rename:${name}` });
+	recordActivity({ userId: user.id, username: user.username, role: user.role, action: "other", target: `folder-rename:${name}` });
 	return json({ ok: true });
 }
 
@@ -26,6 +26,6 @@ export async function DELETE(event: RequestEvent) {
 	if (!user) return json({ error: "未登录" }, { status: 401 });
 	const id = event.params.id ?? "";
 	const removed = await deleteFolderDeep(user.id, id);
-	recordActivity({ userId: user.id, username: user.username, action: "other", target: `folder-delete:${removed} files` });
+	recordActivity({ userId: user.id, username: user.username, role: user.role, action: "other", target: `folder-delete:${removed} files` });
 	return json({ ok: true, removedFiles: removed });
 }

@@ -70,6 +70,7 @@ export async function PUT({ request }: RequestEvent) {
 	await recordActivity({
 		userId: user.id,
 		username: user.username,
+		role: user.role,
 		action: "security",
 		detail: `安全策略更新：失败 ${next.maxFails} 次锁 ${next.lockBaseMin} 分钟（上限 ${next.lockCapMin} 分钟）、会话 ${next.sessionTtlDays} 天`,
 		ip: clientIp(request)
