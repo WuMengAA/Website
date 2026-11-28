@@ -147,10 +147,26 @@ services:
 
 ---
 
-## 备份与恢复
+## 备份与恢复（站点级 · 2026-11-28 演练实测）
 
-备份：后台「站点设置 → 数据备份」或「账号 → 导出我的数据」。
+后台 `/admin/backup`（站长权限 `manageSettings`）：
 
-恢复：将 JSON 内容按结构写回 content/ 目录（posts/projects/docs），重启服务。
+- 一键备份 → 快照落在 `content/backups/app/<ts>/`：`VACUUM INTO` 出的自洽 db + content 文件 + uploads + `manifest.json`（逐件 sha256 / bytes / 关键表行数）
+- 列表带逐件完整性校验，可下载 `.tar.gz`（含清单），可恢复（body 必须 `{"confirm":true}`）
+- 恢复三道闸：先 verify 快照 → 覆盖前自动建 `pre-restore:<ts>` 快照 → 逐件写回，最后清掉残留 WAL/SHM
+- **恢复后必须重启站点服务**（`systemctl restart stelarith-site`）：库文件被整体替换，运行中的进程仍持有旧文件句柄；重启前的新写入不会进入新库
+- 中途失败即中止，`pre-restore` 快照保留作回滚点
 
-Git 版本控制：content/ 默认在 Git 管理下（私有仓库时），每次内容变更可回滚。
+2026-11-28 隔离演练（`STELARITH_DATA_ROOT` 指向副本 + 8091 端口，生产实例全程未动）：
+
+| 步骤 | 实测 |
+|---|---|
+| 建快照 | 121 件 / 10.15 MB / integrity=ok |
+| 制造差异 | 改一条公告标题，sha 由 `d2fe49…` 变 `ec9cca…`，API 可见 |
+| 恢复该快照 | `restored=121`，文件 sha 回 `d2fe49…`，标记消失（文件类数据立即生效） |
+| 恢复后重启 | health 200，API 与文件一致 |
+| 用自动生成的 `pre-restore` 快照再恢复 | 被改状态完整找回（sha 回 `ec9cca…`），证明回滚点双向可用 |
+
+普通用户导出自己的 posts/projects/docs（`/api/backup`）是另一条独立能力，与本节的站点级备份无关。
+
+Git 版本控制只覆盖入库内容，不替代数据备份（`content/` 运行时产物、uploads、db 都不在 Git 里）。
