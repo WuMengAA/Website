@@ -147,6 +147,20 @@ services:
 
 ---
 
+## 视觉基线（美学验收 · 2026-11-28 建立）
+
+功能和美学并列，所以美学也必须可验证：每次发布前后对关键页截图，逐像素对比，漂移一眼可见。
+
+- 工具：`scripts/visual-check.mjs`（本机跑，依赖在 `D:\Stelarith\_tools\visual`：playwright-core 驱动系统 Edge + pngjs + pixelmatch）
+- 基线：`D:\Stelarith\_visual\baseline\`（10 页：home / announcements / admin-login / admin / admin-announcements / admin-users / admin-security / admin-backup / admin-media / admin-activities）
+- 检查：`node visual-check.mjs --target=https://www.245959623.xyz --mode=check` → 报告 `_visual\runs\<ts>\report.md`，每页 diff 图 `<page>.diff.png`
+- 判定：像素差比超阈值 = `DRIFT`（exit 1）；动态页阈值放宽（security 10% / activities 12% / media 8%，其余 1.5–3%）
+- 实测噪声（2026-11-28 同版本连跑两次）：静态页 0.00%，security 0.13%、backup 0.87%、activities 0.16%、media 5.88%（缩略图懒加载）
+
+发布固定动作：**部署后跑一次 `--mode=check`** → 有 DRIFT 就逐个看 diff 图，区分"预期改版"与"意外漂移"；预期改版才更新基线（`--mode=baseline`）。
+
+---
+
 ## 备份与恢复（站点级 · 2026-11-28 演练实测）
 
 后台 `/admin/backup`（站长权限 `manageSettings`）：
