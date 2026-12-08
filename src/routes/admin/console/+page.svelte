@@ -30,7 +30,8 @@
 		CalendarDays,
 		ArrowLeftRight,
 		Smartphone,
-		Wrench
+		Wrench,
+		Puzzle
 	} from "@lucide/svelte";
 	import type { PageData } from "./$types";
 
@@ -307,6 +308,15 @@
 				need: true,
 				needLabel: "",
 				group: "教学"
+			},
+			{
+				title: "插件中心",
+				desc: "P2 生态中台 · 注册表 · 设备制度",
+				href: "/admin/console/plugins",
+				icon: Puzzle,
+				need: data.can.plugins,
+				needLabel: "平台设置权限",
+				group: "系统"
 			},
 			{
 				title: "课表与调课",

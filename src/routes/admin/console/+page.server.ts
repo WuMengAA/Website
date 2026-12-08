@@ -55,7 +55,9 @@ export const load: PageServerLoad = async ({ cookies }) => {
 			// 供概览页把 apps / logs 入口收敛到真实门槛（页面本身只要求 viewConsole，读设备数据另需这两位）。
 			// ⚠️ 必须用 canDeviceAction —— 写成 canDevice(u.role, "apps_view") 会因粗档表里没有该值而**恒为 false**。
 			appsView: canDeviceAction(u.role, "apps_view"),
-			logsView: canDeviceAction(u.role, "logs_view")
+			logsView: canDeviceAction(u.role, "logs_view"),
+			// P2 插件中心是平台级制度面，不是普通电教委员可写的设备动作。
+			plugins: userCan(u, "manageSettings")
 		},
 		// 广播可达范围（第三维度：能发 ≠ 能发多远）。
 		// 面板据此只列出该账号可选的范围，避免「选了全校却被服务端 403」的挫败感。

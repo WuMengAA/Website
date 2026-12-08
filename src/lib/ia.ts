@@ -64,6 +64,8 @@ export const IA_BACKEND_MAP: Record<string, IaPlacement> = {
 	"/admin/console/scheduled": { module: "内容与运营", sub: "教室" },
 	"/admin/console/swap": { module: "内容与运营", sub: "教室" },
 	"/admin/console/voicehub": { module: "内容与运营", sub: "教室" },
+	// P2 插件中心（2026-12-09）：平台级插件注册表与制度后台。
+	"/admin/console/plugins": { module: "内容与运营", sub: "教室" },
 	"/admin/class8": { module: "内容与运营", sub: "教室" },
 
 	// ── 用户与权限 ───────────────────────────────────────
