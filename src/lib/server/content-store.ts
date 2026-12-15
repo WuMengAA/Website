@@ -135,7 +135,7 @@ function statMtime(p: string): number {
 	}
 }
 
-const listCache = new Map<string, { items: ContentItem[] }>();
+const listCache = new Map<string, { items: ContentItem[]; dirMtime: number }>();
 const jsonCache = new Map<string, { mtime: number; data: unknown }>();
 const mdCache = new Map<string, RenderedContent>();
 const MD_CACHE_MAX = 512;
@@ -167,9 +167,13 @@ export function listItems(section: "posts" | "projects" | "docs" | "pages"): Con
 	ensureDirs();
 	const dir = sections[section];
 	if (!fs.existsSync(dir)) return [];
-	// 进程内缓存：列表结果跨请求复用，仅在写入函数显式失效后才重读。
+	// 进程内缓存，但**以目录 mtime 为失效条件**（2026-12-15）。
+	// 原实现只在 saveItem/deleteItem 里显式失效，结果是：直接往 content/docs 丢一个 .md
+	// （生成脚本、git pull、手工放文件都是这样），列表页会一直看不到它，必须重启站点。
+	// 详情页走 getItem 直接读盘，所以会出现「直链能开、列表里没有」这种最迷惑的状态。
+	const dirMtime = fs.statSync(dir).mtimeMs;
 	const cached = listCache.get(section);
-	if (cached) return cached.items;
+	if (cached && cached.dirMtime === dirMtime) return cached.items;
 	const files = fs.readdirSync(dir).filter(f => f.endsWith(".md"));
 	const items: ContentItem[] = [];
 	for (const file of files) {
@@ -200,7 +204,7 @@ export function listItems(section: "posts" | "projects" | "docs" | "pages"): Con
 		if (a.order !== undefined && b.order !== undefined) return a.order - b.order;
 		return b.date.localeCompare(a.date);
 	});
-	listCache.set(section, { items: sorted });
+	listCache.set(section, { items: sorted, dirMtime });
 	return sorted;
 }
 
